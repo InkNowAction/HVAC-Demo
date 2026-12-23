@@ -1,0 +1,63 @@
+/* Fades and rises in at the end of the scroll, under the copy blocks. */
+.cards {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  will-change: opacity, transform;
+}
+
+/* Frosted glass: the blurred cave copy, a tint, then the text */
+.card {
+  position: absolute;
+  width: calc(var(--card-w) * var(--u));
+  overflow: hidden;
+  border: 1px solid var(--glass-edge);
+  border-radius: calc(var(--card-r) * var(--u));
+  background: var(--card-fill);
+  box-shadow: var(--card-shadow);
+  isolation: isolate;
+}
+
+.card::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--card-tint);
+  content: '';
+}
+
+.left {
+  top: var(--card-left-top);
+  left: calc(var(--block-left) * var(--u));
+}
+
+.right {
+  top: var(--card-right-top);
+  right: calc(var(--block-right) * var(--u));
+}
+
+.glass {
+  position: absolute;
+  z-index: 0;
+  max-width: none;
+  pointer-events: none;
+}
+
+.textBox {
+  position: relative;
+  z-index: 2;
+  padding: calc(var(--card-pad-top) * var(--u)) calc(var(--card-pad-x) * var(--u))
+    calc(var(--card-pad-bottom) * var(--u));
+}
+
+.title {
+  font-size: calc(var(--card-title-size) * var(--u));
+  line-height: calc(var(--card-title-lh) * var(--u));
+}
+
+.text {
+  margin-top: calc(var(--card-title-gap) * var(--u));
+  font-size: calc(var(--card-text-size) * var(--u));
+  line-height: calc(var(--card-text-lh) * var(--u));
+}

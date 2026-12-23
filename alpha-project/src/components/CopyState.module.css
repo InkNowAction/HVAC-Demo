@@ -1,0 +1,149 @@
+/* Three of these sit in the same place and take turns. */
+.block {
+  position: absolute;
+  right: calc(var(--block-right) * var(--u));
+  bottom: calc(var(--block-bottom) * var(--u));
+  left: calc(var(--block-left) * var(--u));
+  display: grid;
+  grid-template-columns: minmax(0, calc(var(--block-cols) * var(--u))) calc(var(--card-w) * var(--u));
+  align-items: end;
+  justify-content: space-between;
+  opacity: 0;
+  visibility: hidden;
+  will-change: opacity, transform;
+}
+
+.first {
+  opacity: 1;
+  visibility: visible;
+}
+
+.last {
+  bottom: calc(var(--block-bottom-last) * var(--u));
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--headline-gap) * var(--u));
+  min-width: 0;
+  padding-bottom: calc(var(--headline-pad) * var(--u));
+}
+
+.l1 {
+  --lh: calc(var(--lh-headline) * var(--u));
+  font-size: calc(var(--h1-size) * var(--u));
+  letter-spacing: var(--h1-tracking);
+  white-space: nowrap;
+}
+
+.l2 {
+  --lh: calc(var(--lh-headline) * var(--u));
+  font-family: var(--font-serif);
+  font-size: calc(var(--h2-size) * var(--u));
+  font-style: italic;
+  font-stretch: normal;
+  letter-spacing: var(--h2-tracking);
+  white-space: nowrap;
+}
+
+/* Each word follows its own reveal value (0 → 1) */
+.word {
+  display: inline-block;
+  opacity: var(--reveal, 0);
+  white-space: pre;
+  filter: blur(calc((1 - var(--reveal, 0)) * 7px));
+  transform: translate3d(0, calc((1 - var(--reveal, 0)) * 28 * var(--u)), 0);
+  transition: opacity 0.58s linear, transform 0.58s linear, filter 0.58s linear;
+}
+
+/* The copy column follows one detail value */
+.detail {
+  width: calc(var(--card-w) * var(--u));
+  opacity: var(--detail, 0);
+  filter: blur(calc((1 - var(--detail, 0)) * 5px));
+  transform: translate3d(0, calc((1 - var(--detail, 0)) * 18 * var(--u)), 0);
+}
+
+.text {
+  font-size: calc(var(--body-size) * var(--u));
+  line-height: calc(var(--body-lh) * var(--u));
+}
+
+.button {
+  display: flex;
+  width: fit-content;
+  margin-top: calc(var(--btn-gap) * var(--u));
+  padding: calc(var(--btn-pad-y) * var(--u)) calc(var(--btn-pad-x) * var(--u));
+  border-radius: 99px;
+  background: var(--ice);
+  color: var(--white);
+  font-size: calc(var(--body-size) * var(--u));
+  line-height: calc(var(--body-lh) * var(--u));
+  pointer-events: auto;
+}
+
+/* M3, intro: the words blur in one by one, the copy column follows. The animation overrides the transition. */
+.intro [data-word] {
+  animation: wordIn 1.3s var(--ease) calc(0.8s + var(--i) * 0.11s) forwards;
+}
+
+.intro [data-detail] {
+  animation: detailIn 0.8s var(--ease) 1.65s forwards;
+}
+
+@keyframes wordIn {
+  from {
+    opacity: 0;
+    filter: blur(7px);
+    transform: translate3d(0, calc(28 * var(--u)), 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes detailIn {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translate3d(0, calc(18 * var(--u)), 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro [data-word],
+  .intro [data-detail] {
+    animation-delay: 0ms;
+    animation-duration: 0.01ms;
+  }
+
+  .word {
+    transition: none;
+  }
+}
+
+/* Phones: one column, the headline above the copy and allowed to wrap */
+@media (max-width: 1023px) {
+  .block {
+    grid-template-columns: 1fr;
+    row-gap: calc(18 * var(--u));
+  }
+
+  .l1,
+  .l2 {
+    white-space: normal;
+  }
+
+  .detail {
+    width: auto;
+    max-width: calc(var(--copy-max) * var(--u));
+  }
+}

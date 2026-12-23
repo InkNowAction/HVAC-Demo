@@ -1,0 +1,50 @@
+/* The scroll length: the stage stays pinned inside it */
+.main {
+  position: relative;
+  height: var(--scene-h);
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--stage);
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Shade over the cave */
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--shade);
+}
+
+/* Cards and the three copy blocks; only the button takes pointer events */
+.content {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Hidden probe: 100 design px wide, to measure the unit */
+.probe {
+  position: absolute;
+  width: calc(100 * var(--u));
+  height: 0;
+  visibility: hidden;
+}

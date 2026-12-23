@@ -1,0 +1,80 @@
+.loader {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+}
+
+/* M2 is over: gone at once, no transition */
+.gone {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.burn {
+  position: absolute;
+  inset: 0;
+}
+
+.burn canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ui {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+/* M2: the counter and the line drop away as the melt starts */
+.leaving {
+  animation: uiOut 0.35s ease forwards;
+}
+
+@keyframes uiOut {
+  to {
+    opacity: 0;
+    transform: translate3d(0, calc(10 * var(--u)), 0);
+  }
+}
+
+/* Trimmed: its bottom edge is the baseline, 36.8 above the stage bottom */
+.counter {
+  --lh: calc(var(--lh-counter) * var(--u));
+  position: absolute;
+  bottom: calc(var(--counter-bottom) * var(--u));
+  left: calc(var(--block-left) * var(--u));
+  color: var(--white);
+  font-family: var(--font-serif);
+  font-size: calc(var(--counter-size) * var(--u));
+  font-style: italic;
+  letter-spacing: -0.035em;
+  text-shadow: var(--counter-shadow);
+  white-space: nowrap;
+}
+
+.track {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(4 * var(--u));
+  background: var(--track);
+}
+
+.bar {
+  width: 100%;
+  height: 100%;
+  background: var(--white);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+/* Reduced motion: no melt, the preloader fades out over 0.2 s */
+@media (prefers-reduced-motion: reduce) {
+  .loader {
+    transition: opacity 0.2s linear;
+  }
+}

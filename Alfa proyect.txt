@@ -1,0 +1,507 @@
+# alpha project — build prompt
+<!--⁠‌‌‌‌​‌​​​‌​​‌‌​‌​‌‌​​​​​‌​​​​‌‌‌​‌‌​​​​​‌‌​​‌​​‌⁠ uberdesigner prompt format v1 · alpha-project · v1.0.1 -->
+
+## Goal
+You're building a one-page scroll site for a fictional systems studio called "Alpha.Project". The whole site is one
+pinned full screen: a journey into a frozen blue ice cave, drawn in WebGL from a sequence of 120 rendered frames that
+the scroll scrubs through, from the cave mouth down a tunnel of ice arches to a giant ice sculpture of the Alpha mark.
+Every frame has a depth map, so the cave shifts in parallax as the pointer moves. It opens with a frost-blue preloader
+(a big italic percentage bottom left, a thin progress line along the bottom edge) that melts away from the centre
+outward along a noisy edge with a white rim. Then the header rises in and the headline "See through complexity. / Find
+what matters." blurs in word by word. Scrolling fades it out, brings in "Complex systems. / Clear direction.", then two
+frosted-glass cards and "Built around / what matters." in front of the ice mark. A custom ring cursor trails the mouse
+and says "Enter" over the button. Match everything below exactly: layout, type, colors, images and motion. Keep the
+copy and images as given; the user swaps in their own content afterwards.
+
+## Stack and setup
+- Vite + React 19 + TypeScript. Plain CSS: one global tokens file plus CSS Modules per component. No CSS framework.
+- Libraries: none beyond React. The renderers are plain WebGL 1 in TypeScript classes, the intro is CSS keyframes,
+  the scroll story is one `requestAnimationFrame` loop.
+- Create and run:
+  ```bash
+  npm create vite@latest alpha-project -- --template react-ts --no-interactive
+  cd alpha-project
+  npm install
+  npm run dev
+  ```
+- Folder layout:
+  ```
+  index.html                      fonts, title, empty favicon, preloads for frame 0
+  src/main.tsx                    imports tokens.css and global.css, then renders <App /> in StrictMode
+  src/config.ts                   asset URLs, frame count, every motion number of the scroll story
+  src/App.tsx                     the stage, loading, the preloader sequence, the scroll loop (+ App.module.css)
+  src/styles/tokens.css           all design tokens as CSS variables
+  src/styles/global.css           reset, base styles, the text-trim classes
+  src/lib/sequence.ts             loads the 120 frames (image + depth map) in priority order
+  src/lib/depthRenderer.ts        WebGL: draws a frame with depth parallax
+  src/lib/burnRenderer.ts         WebGL: the preloader's blue screen and its melt
+  src/lib/glassBlur.ts            blurred copies of the cave behind the glass
+  src/lib/motion.ts               clamp, lerp, damp, the copy blocks' scroll states
+  src/components/Header.tsx       logo, glass link pill, Menu buttons
+  src/components/CopyState.tsx    one block of copy: two-line headline + paragraph (+ button)
+  src/components/GlassCards.tsx   the two glass cards
+  src/components/Preloader.tsx    counter, progress line, the burn canvas's host
+  src/components/Cursor.tsx       custom cursor
+  ```
+  (each component with its `.module.css`)
+- Delete the scaffold's leftovers (`App.css`, `index.css`, `src/assets/`, the sample icons in `public/`; its README and
+  lint config can stay). TypeScript must be strict: add `"strict": true` to the app's tsconfig if the scaffold doesn't
+  set it. The scaffold's tsconfig also sets `erasableSyntaxOnly`, so write the classes with plain fields (no
+  constructor parameter properties, no enums).
+- Import `tokens.css` and `global.css` in `main.tsx` before `App`, so the modules' rules come after the global ones.
+- `global.css`: `*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0 }` (every size below assumes
+  border-box), `html, body { background: #02060b }`, `body { color: #fff; font-family: "Instrument Sans", system-ui, sans-serif;
+  font-stretch: 91%; font-weight: 400; overflow-x: clip }`, `h1, h2, h3 { font: inherit }`,
+  `a { color: inherit; text-decoration: none }`, `button { font: inherit;
+  font-stretch: inherit; color: inherit; background: none; border: 0 }`, `img { display: block }`, the cursor rule
+  (section 7) and the trim classes (below).
+- Page title: "Alpha.Project — See through complexity."; meta description: "We design intelligent systems that turn
+  complex data, workflows and infrastructure into clear, scalable products."; `<meta name="theme-color"
+  content="#02060b">`.
+- `index.html` gets `<link rel="icon" href="data:,">`, an inline `<style>html { background: #02060b; }</style>`, and
+  `<link rel="preload" as="image" crossorigin href="…">` for `cave-000.jpg` and `depth-000.webp`.
+- **Images go into WebGL, so load every frame with `new Image()` and `image.crossOrigin = "anonymous"`** (the preloads
+  carry `crossorigin` to match). Never also load them with `fetch()` or as plain `<img>`: the CDN can hand a copy cached
+  without CORS headers to the other kind of request. `logo.svg` and `menu.svg` are plain `<img>`s.
+- Keep `<StrictMode>`. Every effect cleans up: cancel animation frames and timers, remove listeners, and for WebGL:
+  **create each `<canvas>` inside the effect** (`document.createElement`, append it to a host `div` rendered by JSX),
+  and on cleanup delete the textures and program, call `gl.getExtension("WEBGL_lose_context")?.loseContext()` and
+  remove the canvas. A canvas rendered by JSX would be reused by StrictMode's second mount and hand it the first
+  mount's lost context. Guard every state change with an `alive` flag so a cleaned-up mount can't move the phase on.
+- Visual values live in `tokens.css`. Motion numbers live in `src/config.ts` (and the CSS durations in the modules).
+- Don't set `-webkit-font-smoothing` anywhere: the design is rendered with the browser default (on macOS,
+  `antialiased` makes the white type visibly thinner than the design).
+
+## Design tokens
+**Scale.** All sizes below are design pixels. Desktop (width ≥ 1024 px) is designed at 1440 × 900:
+1 design px = `min(100vw / 1440, 100svh / 760)`. Phones and tablets (width < 1024 px) use the phone layout designed at
+415 wide: 1 design px = `min(100vw / 415, 100svh / 760)`. Put this in a `--u` variable on `:root`, swap it in a
+`max-width: 1023px` media query, and write every size as `calc(N * var(--u))`. Exceptions in CSS pixels: 1 px
+borders, `99px` pill radius, blur radii (`blur(3px)`, `blur(7px)`, `blur(5px)`, and the glass copies' 16 / 24 px).
+JS needs the unit too (the copy blocks' scroll offsets): a hidden probe `div` in the stage (`position: absolute;
+width: calc(100 * var(--u)); height: 0; visibility: hidden`); on resize, unit = its
+`getBoundingClientRect().width / 100` (not `offsetWidth`, which rounds).
+
+**Colors**
+| Name | Value | Role |
+|---|---|---|
+| night | `#02060B` | page background (`html`, `body`) |
+| stage | `#061120` | the pinned stage, behind the cave canvas |
+| white | `#FFFFFF` | all text, active link and Menu button fills, cursor |
+| black | `#000000` | active link text, Menu text and icon |
+| ice | `#61A6F6` | "Explore Alpha" button (white text) |
+| frost | `#609ACA` (`rgb(96,154,202)`) | the preloader screen, drawn by the burn shader |
+| track | `rgba(31,72,91,0.22)` | preloader progress track |
+| pill fill | `rgba(255,255,255,0.12)` | nav pill, under its blurred copy |
+| card fill | `rgba(255,255,255,0.05)` | glass card, under its blurred copy |
+| card tint | `rgba(255,255,255,0.16)` | glass card, over its blurred copy |
+| glass edge | `rgba(255,255,255,0.25)` | 1 px border of the pill and the cards |
+| orbit fill | `rgba(255,255,255,0.4)` → `0.5` on hover | cursor ring |
+
+- Shade over the cave (full screen): `linear-gradient(180deg, rgba(0,0,0,0.16), transparent 25%, transparent 62%,
+  rgba(0,0,0,0.54))`.
+- Card shadow `0 16u 50u rgba(0,20,45,0.12)`; cursor dot shadow `0 1u 8u rgba(0,0,0,0.16)`; counter text shadow
+  `0 2u 24u rgba(20,59,78,0.45)` (u = design px).
+
+**Typography.** Two families from Google Fonts (SIL Open Font License). Load them in `index.html`:
+`https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400&family=Instrument+Serif:ital@1&display=block`
+(`display=block`, so the preloader's counter never flashes in a fallback serif).
+- Instrument Sans (with its width axis): https://fonts.google.com/specimen/Instrument+Sans
+- Instrument Serif, italic: https://fonts.google.com/specimen/Instrument+Serif
+
+Instrument Sans is always set at **`font-stretch: 91%`** (put it on `body`, and `font-stretch: inherit` on buttons);
+the serif (`"Instrument Serif", Georgia, serif`) resets to `font-stretch: normal`. Weight 400 everywhere. Casing as
+typed.
+
+| Style | Family | Desktop size / line height | Phone size / line height | Tracking |
+|---|---|---|---|---|
+| Headline line 1 | Instrument Sans | 80 / trimmed (wrapped lines 72 apart) | 49.8 / trimmed (44.82 apart) | −0.035em |
+| Headline line 2 | Instrument Serif italic | 92 / trimmed (wrapped lines 72 apart) | 57.27 / trimmed (44.82 apart) | −0.025em |
+| Counter | Instrument Serif italic | 92 / trimmed | 66.7 / trimmed | −0.035em |
+| Paragraph, button | Instrument Sans | 18 / 21.96 | 16 / 19.52 | 0 |
+| Menu button | Instrument Sans | 18 / 21 | (hidden) | 0 |
+| Nav links, cursor label | Instrument Sans | 16 / 19 (label: line height 1.2) | (pill hidden) | 0 |
+| Card title | Instrument Sans | 28 / 34 | 24 / 29 | 0 |
+| Card text | Instrument Sans | 18 / 21.6 | 16 / 19.2 | 0 |
+
+Set `letter-spacing` on the element that has the `font-size` (an `em` value inherited from a parent is computed at the
+parent's size).
+
+**Trimmed text.** Headline lines and the counter use `text-box: trim-both cap alphabetic`, so each text box runs from
+cap height to baseline and the positions below are measured to those edges. Make it a global `.trim` class
+(`display: block; line-height: var(--lh); text-box: trim-both cap alphabetic`) with `--lh` a length (the wrapped-line
+spacing: headline `0.9 × the line-1 size`, i.e. 72 desktop / 44.82 phone, on *both* lines; counter `0.8 × its size`).
+`text-box` applies to block containers only. For browsers without it, the same edges as negative margins inside
+`@supports not (text-box: trim-both cap alphabetic)`:
+`margin-top: calc(((var(--d) - var(--a)) / 2 + var(--cap)) * 1em - var(--lh) / 2)` and
+`margin-bottom: calc((var(--a) - var(--d)) / 2 * 1em - var(--lh) / 2)`, with font metrics in global classes:
+`.sans { --a: 0.97; --d: 0.25; --cap: 0.72 }`, `.serif { --a: 0.99; --d: 0.31; --cap: 0.72 }`.
+
+**Spacing and shape** (desktop / phone)
+- Header: padding 20 / 16 top and bottom, 28 / 18 left and right. Controls 41 tall.
+- Copy blocks: left 28 / 18, right 29 / 18, bottom 28 / 22 (the last block: 28 / 18).
+- Cards: 330 wide in both layouts (so 290 CSS px on a 375 × 667 phone), radius 28, padding 24 24 40 / 20 20 28.
+- Pill radius `99px` (a literal, fully round).
+
+Set all of these up first as CSS variables in `tokens.css`, and use only them.
+
+## Assets
+| Asset | URL | Used in |
+|---|---|---|
+| Cave frames 0–119 (1920 × 1080 JPEG) | `https://assets.uberdesigner.ai/alpha-project/cave-000.jpg` … `cave-119.jpg` | depthRenderer, colour |
+| Depth maps 0–119 (960 × 540 WebP, grey, white = near) | `https://assets.uberdesigner.ai/alpha-project/depth-000.webp` … `depth-119.webp` | depthRenderer, parallax |
+| Alpha.Project logo (207.54 × 33, white SVG) | https://assets.uberdesigner.ai/alpha-project/logo.svg | Header, left |
+| Menu icon (12 × 12, four black rounded squares) | https://assets.uberdesigner.ai/alpha-project/menu.svg | Header, round Menu button |
+
+Frame numbers are zero-padded to three digits (`cave-007.jpg`, `depth-007.webp`). Depth map *n* belongs to frame *n*
+and covers the same picture at half resolution. Use these URLs as they are; don't substitute or regenerate them. The
+server sends CORS headers to requests that carry an `Origin` (which `crossOrigin = "anonymous"` images do).
+
+## Layout — section by section
+### 1. Scene and stage
+- `<main>` is the scroll length: `position: relative; height: 380vh`. Inside it, the stage: `position: sticky; top: 0;
+  height: 100vh; height: 100svh; overflow: hidden; background: stage`. Everything below lives in the stage, in this
+  stacking order (bottom → top): cave canvas, shade (`z-index: 1`), content layer (`z-index: 3`: cards and the three
+  copy blocks), header (`z-index: 5`), preloader (`z-index: 8`). The cursor is a sibling of `<main>`.
+- `body`: `overflow-x: clip`. Don't put `overflow: hidden` on `body`.
+- The content layer is `position: absolute; inset: 0; pointer-events: none`; only the button takes
+  `pointer-events: auto`.
+
+### 2. Cave canvas and shade
+- A host `div` at `position: absolute; inset: 0` holds the cave `<canvas>` (`display: block; width: 100%;
+  height: 100%`, `role="img"`, `aria-label="Journey through an ice cave"`), made in the effect. Drawing buffer = CSS size ×
+  `min(devicePixelRatio, 2)`.
+- The frame is cover-fitted to the screen and centred (wide screens crop top and bottom, phones crop the sides).
+- Over it, the shade `div`: `position: absolute; inset: 0; pointer-events: none` with the shade gradient.
+
+### 3. Header (top)
+- `<header>`: `position: absolute; top: 0; left: 0; width: 100%`, padding 20 28 (phone 16 18), `display: flex;
+  justify-content: space-between; align-items: center`. It starts at opacity 0 (M3 reveals it).
+- Left: the logo, 207.54 × 33 (phone 167.37 × 26.61), in a link to `#` with `aria-label="Alpha.Project"`.
+- Right: a row with gap 12 holding the link pill and the menu pair.
+- **Link pill** (`<nav aria-label="Main">`): `display: flex; align-items: center; gap: 4; padding: 4`, 1 px border
+  glass edge, radius 99px, background pill fill, `position: relative; overflow: hidden; isolation: isolate`. Its first
+  child is the glass canvas (`data-blur="16"`, `position: absolute; z-index: 0; opacity: 0.92; max-width: none;
+  pointer-events: none`, see M4 → Glass). Then three links, each `position: relative; z-index: 1`, 16 / 19, padding
+  6 16, radius 99px: "About" (`#about`, the active one: white fill, black text), "Expertise" (`#expertise`),
+  "Projects" (`#projects`). The pill comes out about 272 × 41. Phones: the pill is hidden.
+- **Menu pair**, no gap between the two: a "Menu" `<button>` (41 tall, padding 0 20, radius 99px, white fill, black
+  text, 18 / 21) and a round `<button aria-label="Open menu">` (41 × 41, white, `display: grid; place-items: center`)
+  holding the menu icon at 12 × 12. Neither does anything yet. Phones: the "Menu" label is hidden; the round button
+  stays, 41 × 41 design px like every other size here (so 36 CSS px on a 375 × 667 phone).
+- At 1440 × 900: logo at x 28, y 24; pill x 1004–1276, y 20–61; "Menu" x 1288–1371; round button x 1371–1412.
+
+### 4. Copy blocks (bottom, three of them stacked in the same place)
+One component, three instances. Each block's root is a `<section>`, `position: absolute` at left 28, right 29,
+bottom 28 (phone: left 18, right 18, bottom 22; the third block's bottom is 18 on phones), holding the headline
+element (`<h1>` in the hero, `<h2>` in the others; just the two lines) and the copy column. The section is a grid: desktop `grid-template-columns: minmax(0, 803u)
+330u; justify-content: space-between; align-items: end`; phones one column (`1fr`) with a row gap of 18 (headline
+above the copy). `will-change: opacity, transform`. The second and third start at `opacity: 0; visibility: hidden`.
+
+| Block | Headline line 1 | Headline line 2 | Paragraph | Button |
+|---|---|---|---|---|
+| hero (headline `<h1>`) | See through complexity. | Find what matters. | We design intelligent systems that turn complex data, workflows and infrastructure into clear, scalable products. | Explore Alpha |
+| mid (headline `<h2>`) | Complex systems. | Clear direction. | From fragmented tools to connected infrastructure, Alpha brings every layer into focus. | — |
+| final (headline `<h2>`) | Built around | what matters. | One connected system. Designed from the core outward. | — |
+
+- **Headline**: a flex column, gap 6.56 (phone 6.35) between line 1's baseline and line 2's cap top, then
+  `padding-bottom: 12.8` (phone 7.97) below line 2's baseline. Line 1 is a `.trim.sans` span (80, tracking −0.035em),
+  line 2 a `.trim.serif` span (Instrument Serif italic 92, tracking −0.025em, `font-stretch: normal`); both
+  `white-space: nowrap` on desktop and `normal` on phones (line 1 wraps there). At 1440 × 900 line 1's baseline is at
+  y 786.4 and line 2's at y 859.2.
+- Every word is its own `<span data-word style="--i: n">` with `display: inline-block; white-space: pre`, numbered
+  across both lines (hero: See 0, through 1, complexity. 2, Find 3, what 4, matters. 5), with a normal space between
+  word spans so phones can wrap. Each word:
+  `opacity: var(--reveal, 0); transform: translate3d(0, calc((1 - var(--reveal, 0)) * 28u), 0);
+  filter: blur(calc((1 - var(--reveal, 0)) * 7px));
+  transition: opacity 0.58s linear, transform 0.58s linear, filter 0.58s linear`.
+- **Copy column** (`<div data-detail>`), 330 wide on desktop (phones: full width, `max-width: 440u`), aligned to the
+  grid's bottom: `opacity: var(--detail, 0); transform: translate3d(0, calc((1 - var(--detail, 0)) * 18u), 0);
+  filter: blur(calc((1 - var(--detail, 0)) * 5px))`, no transition. Inside: the paragraph (18 / 21.96, phone
+  16 / 19.52), and in the hero the button.
+- **Button** "Explore Alpha": an `<a href="#projects" data-cursor-label="Enter">`, `display: flex; width: fit-content`,
+  28 below the paragraph, padding 16 28, radius 99px, background ice, white, 18 / 21.96 (phone 16 / 19.52), 54 tall
+  on desktop. At 1440 × 900 it sits at x 1081, y 818–872.
+- At 1440 × 900 the paragraphs end at y 872 (hero: three lines from y 724.2, then the button; mid: three lines; final:
+  two lines).
+
+### 5. Glass cards (final screen)
+- A container `position: absolute; inset: 0; opacity: 0; visibility: hidden; will-change: opacity, transform`, first
+  in the content layer (under the copy blocks), holding two `<article>`s:
+  - left: "Intelligence" / "AI systems built around real workflows, decisions and measurable outcomes." at left 28,
+    `top: 22%` (phone: left 18, top 16%);
+  - right: "Infrastructure" / "Scalable foundations that connect products, data and teams without adding complexity."
+    at right 29, `top: 49%` (phone: right 18, top 39%).
+- Each card: 330 wide, 1 px border glass edge, radius 28, background card fill, card shadow, `overflow: hidden;
+  isolation: isolate`. Children in this order: the glass canvas (`data-blur="24"`, `position: absolute; z-index: 0;
+  max-width: none; pointer-events: none`), a `::after` tint (`position: absolute; inset: 0; z-index: 1; background:
+  card tint`), and the text box (`position: relative; z-index: 2`, padding 24 24 40, phone 20 20 28) with an `<h3>`
+  (28 / 34, 10 below it; phone 24 / 29) and a `<p>` (18 / 21.6; phone 16 / 19.2). At 1440 × 900, at the end of the
+  scroll (once they've risen in), the cards are 330 × 174.8 at (28, 198) and (1081, 441), text three lines each.
+
+### 6. Preloader (full screen, on top)
+- `position: absolute; inset: 0; z-index: 8`. Children: the burn host (`position: absolute; inset: 0`, its canvas made
+  in the effect, `width: 100%; height: 100%; display: block`) and the UI layer (`position: absolute; inset: 0;
+  z-index: 2`).
+- Counter: a `.trim.serif` `<p role="status" aria-label="Loading">` holding `<span>0</span>%` (number and % at the same
+  size), Instrument Serif italic 92 (phone 66.7), tracking −0.035em, `--lh` 0.8 × its size, white, counter shadow,
+  `white-space: nowrap`, at left 28 and its **baseline 36.8 above the bottom** (`bottom: 36.8u`, trimmed; phone left
+  18, bottom 28.4).
+- Progress line: a track along the bottom edge (left 0, right 0, bottom 0, 4 tall, background track) holding a white
+  bar, `width: 100%; transform: scaleX(0); transform-origin: left center`.
+- The blue itself is the burn canvas (M2), drawn once at progress 0 on mount and again on resize while loading.
+
+### 7. Cursor
+- Only for `(pointer: fine)`: `html, body, a, button { cursor: none }`, and a `<div aria-hidden>` that is
+  `position: fixed; left: 0; top: 0; width: 1px; height: 1px; z-index: 100; pointer-events: none; opacity: 0;
+  transition: opacity 0.2s ease`, moved with `transform: translate3d(x, y, 0)`. Elsewhere it's `display: none`.
+- Inside, all at `left: 0; top: 0` and centred there with `transform: translate(-50%, -50%)` (sizes in design px,
+  like everything): a ring 36 × 36 (1 px white border, orbit
+  fill, `backdrop-filter: blur(3px)`, radius 50%; `transition: transform 0.3s cubic-bezier(0.22,1,0.36,1),
+  background 0.3s ease`), then a dot 12 × 12 (white, radius 50%, dot shadow), then a label (16, line height 1.2,
+  `white-space: nowrap`, at `top: 26`, `transform: translateX(-50%) translateY(-4u)`, opacity 0; `transition:
+  opacity 0.2s ease, transform 0.3s cubic-bezier(0.22,1,0.36,1)`).
+- States: over `a, button, [data-cursor-label]` the ring goes to `scale(1.16)` (keep the translate) and orbit fill
+  0.5. Over an element with `data-cursor-label`, the label takes that text and shows (opacity 1, `translateY(0)`).
+  Behaviour: M5.
+
+## Motion
+All the scroll story's numbers live in `src/config.ts`:
+```ts
+export const FRAME_COUNT = 120;
+export const SCROLL_SMOOTHING = 0.09;   // per 60 fps frame
+export const DEPTH_STRENGTH = { x: 0.0144, y: 0.0108 };
+export const POINTER_SMOOTHING = 0.055; // per 60 fps frame
+export const CURSOR_SMOOTHING = 0.2;    // per 60 fps frame
+export const TIMING = {                 // in scroll progress 0…1
+  hero:  { exit: [0.16, 0.28] },
+  mid:   { enter: [0.38, 0.46], exit: [0.58, 0.68] },
+  cards: { enter: [0.76, 0.84] },
+  final: { enter: [0.82, 0.9] },
+};
+export const ENTER_RISE = 24, EXIT_LIFT = -16; // design px
+export const MIN_LOADER_MS = 1500, LOADER_TIMEOUT_MS = 8000, BURN_MS = 1150, INTRO_AT_MS = 760;
+export const PILL_BLUR = 16, CARD_BLUR = 24;   // CSS px
+```
+Every "per 60 fps frame" factor is applied frame-rate independently: `k = 1 - (1 - f) ^ (dt / 16.67 ms)` (clamp `dt`
+to 0–100 ms), then `value = lerp(value, target, k)`. The low end matters: a loop's first frame can be stamped slightly
+before the `performance.now()` it started from, so every `now − start` and `now − last` in this build (the scroll loop,
+the cursor, the counter, the burn) is clamped at 0.
+
+`App` holds a `phase` state: `"loading" → "burning" → "ready" → "done"`. "Intro started" means `ready` or `done`; it
+switches on the header reveal, the hero's word reveal and the cursor. Drive the whole sequence (counter, burn, the
+0.76 s timer, `done`) from the one mount effect's closure, not from effects keyed on `phase`: an effect that depends
+on `phase` would cancel the running burn when the phase moves on to `ready`.
+
+### M1 · Preloader counter
+- On mount, start loading (see Frame loading below) and wait for both fonts with
+  `document.fonts.load('400 1em "Instrument Sans"')` and `document.fonts.load('italic 400 1em "Instrument Serif"')`
+  (not `document.fonts.ready`). "Ready" = frame 0 and both fonts are in. If frame 0 or a font fails, log it and treat
+  the site as ready anyway (it opens on the empty canvas), and after 8 s (`LOADER_TIMEOUT_MS`) treat it as ready
+  whatever is still loading, so a stalled request can't hold the preloader at 99.
+- Every animation frame: `value = floor(min(elapsed / 1500, 1, ready ? 1 : 0.99) × 100)`, with
+  `elapsed = max(0, now − start)` (unclamped, the first frames show "−1"); the counter shows `value` and the bar is
+  `scaleX(value / 100)`. So it always takes at least 1.5 s, linear, and waits at 99 until ready.
+- When 1.5 s have passed and it's ready: show 100, bar `scaleX(1)`, and start M2.
+
+### M2 · Burn transition
+- Phase `burning`: the preloader's UI layer animates out, `0.35s ease forwards` to opacity 0 and `translateY(10u)`
+  (keep that animation on through `ready` and `done`).
+- At the same moment the burn canvas plays its shader's `uProgress` from 0 to 1 over 1.15 s with easeInOutCubic
+  (`t < 0.5 ? 4t³ : 1 − (−2t + 2)³ / 2`, `t = min(max(0, now − start) / 1150, 1)`), redrawing every frame with
+  `uTime = performance.now() / 1000`. When it ends: phase `done`, and the preloader goes `opacity: 0; visibility: hidden; pointer-events: none` (no transition).
+- 0.76 s after the burn starts: phase `ready` (M3).
+- The burn shader (WebGL 1, a full-screen triangle pair, context `{ alpha: true, antialias: false,
+  premultipliedAlpha: true }`; `uResolution` = drawing buffer size; vertex shader passes `vUv = aPosition * 0.5 + 0.5`):
+  ```glsl
+  precision highp float;
+  varying vec2 vUv;
+  uniform vec2 uResolution;
+  uniform float uProgress;
+  uniform float uTime;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.03 + vec2(13.7, 8.4); a *= 0.5; }
+    return v;
+  }
+  void main() {
+    vec2 uv = vUv;
+    vec2 p = uv - 0.5;
+    p.x *= uResolution.x / uResolution.y;
+    float n = fbm(uv * 3.1 + vec2(uTime * 0.035, -uTime * 0.025));
+    float detail = fbm(uv * 8.4 - vec2(uTime * 0.02));
+    float field = length(p) + (n - 0.5) * 0.24 + (detail - 0.5) * 0.065;
+    // 1.02 at 16:10 and narrower, wider screens scaled by their corner distance (0.9434 = 16:10's), + 0.06 so the
+    // noisiest corners clear too: at uProgress 1 nothing is left on any screen
+    float reach = max(1.02, 1.02 * length(vec2(0.5 * uResolution.x / uResolution.y, 0.5)) / 0.9434) + 0.06;
+    float threshold = mix(-0.22, reach, uProgress);
+    float edge = 0.045;
+    float alpha = smoothstep(threshold - edge, threshold + edge, field);
+    float rim = 1.0 - smoothstep(0.006, 0.052, abs(field - threshold));
+    float coverage = max(alpha, rim * 0.18);
+    vec3 blue = vec3(96.0, 154.0, 202.0) / 255.0;
+    vec3 color = mix(blue, vec3(1.0), rim * 0.68);
+    gl_FragColor = vec4(color * coverage, coverage);
+  }
+  ```
+
+### M3 · Intro reveal (CSS keyframes, all with `forwards`)
+Ease = `cubic-bezier(0.22, 1, 0.36, 1)` unless noted. Times from the moment the phase turns `ready`:
+- Header: from opacity 0, `translate3d(0, 18u, 0)` to opacity 1, `transform: none`; 0.8 s, delay 0.15 s.
+- Hero words: each from its `--reveal: 0` look (opacity 0, 28 down, `blur(7px)`) to opacity 1, `transform: none`,
+  `filter: blur(0)`; 1.3 s each, delay `0.8s + var(--i) × 0.11s` (so See, through, complexity., Find, what, matters.).
+- Hero copy column (paragraph and button together): the same keyframe from its `--detail: 0` look (opacity 0, 18 down,
+  `blur(5px)`); 0.8 s, delay 1.65 s.
+- Put these animations on classes the components add when the intro starts (`Header revealed`, `CopyState intro`);
+  the animation overrides the words' transition.
+
+### M4 · Scroll story (one `requestAnimationFrame` loop from mount to unmount)
+**Progress.** On mount, scroll and resize: `target = clamp(−main.getBoundingClientRect().top / max(1,
+main.offsetHeight − innerHeight), 0, 1)`. `progress` starts at 0 and each frame eases toward `target` (scroll
+smoothing 0.09), so a page reloaded halfway down flies in from the cave mouth. The frame to show is
+`index = round(progress × 119)`; ask the loader for it (it jumps the queue if not loaded) and draw the nearest loaded
+frame (search outward from `index`; draw nothing until one is in).
+
+**Frame loading** (`Sequence`): a frame is its colour image and its depth map, loaded together. Order: frame 0; when
+it's in, frames 1–8 at once; when those settle, 9–12, then 13–16 and so on, four at a time with 20 ms between batches.
+A frame that fails is logged once and never retried (its neighbour stands in). Keep every loaded frame in an array
+for the life of the page; the frame the scroll asks for loads at once, outside the batches. "Nearest" searches
+`index`, then `index − 1`, `index + 1`, `index − 2`, …
+
+**Depth parallax.** Pointer target on `pointermove`: `x = (clientX / innerWidth − 0.5) × 2`,
+`y = (0.5 − clientY / innerHeight) × 2` (`pointermove` on `window`); on `mouseleave` of `document.documentElement`
+both go back to 0. The drawn pointer eases
+toward the target (pointer smoothing 0.055). The cave renderer is WebGL 1 with context `{ alpha: false, antialias:
+false, preserveDrawingBuffer: true }` (the glass copies read it every frame), two textures (unit 0 colour, unit 1
+depth; `CLAMP_TO_EDGE`, `LINEAR`, no mipmaps, `UNPACK_FLIP_Y_WEBGL` true), uploaded only when the frame changes.
+`uCoverScale` cover-fits the image: with `view = canvas w / h` and `image = 1920 / 1080`, it's
+`(1, image / view)` when `view > image`, else `(view / image, 1)`. `uStrength = (0.0144, 0.0108)`.
+```glsl
+precision highp float;
+uniform sampler2D uColor;
+uniform sampler2D uDepth;
+uniform vec2 uPointer;
+uniform vec2 uStrength;
+uniform vec2 uCoverScale;
+varying vec2 vUv;
+void main() {
+  vec2 uv = (vUv - 0.5) * uCoverScale + 0.5;
+  float depth = texture2D(uDepth, uv).r;
+  vec2 displaced = uv + uPointer * uStrength * (depth - 0.5) * 2.0;
+  displaced = clamp(displaced, vec2(0.008), vec2(0.992));
+  gl_FragColor = texture2D(uColor, displaced);
+}
+```
+Resize the drawing buffer to the canvas's CSS size × `min(devicePixelRatio, 2)` before drawing, and skip the draw while
+it has no size.
+
+**Copy blocks and cards.** Each frame, for hero, mid, cards (the container) and final, from its `TIMING` entry:
+```ts
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+const invLerp = (a: number, b: number, v: number) => clamp((v - a) / (b - a || 1));
+function stateStyle(progress: number, { enter, exit }: Timing) {
+  let opacity = 1, y = 0;
+  if (enter && progress < enter[1]) {
+    const t = smoothstep(invLerp(enter[0], enter[1], progress));
+    opacity = t; y = lerp(ENTER_RISE, 0, t);
+  } else if (exit && progress > exit[0]) {
+    const t = smoothstep(invLerp(exit[0], exit[1], progress));
+    opacity = 1 - t; y = lerp(0, EXIT_LIFT, t);
+  }
+  return { opacity, y, visible: opacity > 0.002 };
+}
+// el.style.opacity = opacity; el.style.transform = `translate3d(0, ${y * unit}px, 0)`;
+// el.style.visibility = visible ? "visible" : "hidden";
+```
+Then, for mid and final only (the blocks with an `enter`), the word-by-word reveal: `local = invLerp(enter[0],
+enter[1], progress)`; word *i* of *n* gets `--reveal = clamp((local − (i / n) × 0.58) / 0.34)` (the words' 0.58 s
+linear transition smooths it), and the copy column gets `--detail = clamp((local − 0.62) / 0.38)`. The hero's words and
+copy are only ever revealed by M3. So, scrolling down: the hero fades out and lifts 16 between 16% and 28%; the mid
+block rises in from 24 below between 38% and 46%, word by word, and leaves between 58% and 68%; the cards rise in
+between 76% and 84%; the final block between 82% and 90%.
+
+**Glass.** After drawing the cave, in the same frame, redraw each glass canvas (`canvas[data-blur]` in the stage) as a
+blurred copy of the cave canvas behind its parent. Skip parents that have no size or are `visibility: hidden`:
+```ts
+const src = cave.getBoundingClientRect();
+const scale = cave.width / src.width; // device px per CSS px
+for (const canvas of stage.querySelectorAll<HTMLCanvasElement>("canvas[data-blur]")) {
+  const host = canvas.parentElement!;
+  const r = host.getBoundingClientRect();
+  if (!r.width || !r.height || getComputedStyle(host).visibility === "hidden") continue;
+  const blur = Number(canvas.dataset.blur);
+  const pad = blur * 2; // reach past the element so its edges blur in what's around it
+  const cssW = r.width + pad * 2, cssH = r.height + pad * 2;
+  const w = Math.max(1, Math.round(cssW * scale)), h = Math.max(1, Math.round(cssH * scale));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  Object.assign(canvas.style, { left: `${-pad}px`, top: `${-pad}px`, width: `${cssW}px`, height: `${cssH}px` });
+  const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.filter = `blur(${blur * scale}px)`;
+  ctx.drawImage(cave, -(r.left - src.left - pad) * scale, -(r.top - src.top - pad) * scale);
+  ctx.filter = "none";
+}
+```
+This is the glass, not `backdrop-filter`: the copies show the cave only, without the shade above it, and keep working
+inside the fading cards container. `ctx.filter` works in Chrome, Firefox and Safari 18+. (Chrome on software GL, e.g.
+some headless setups, logs "GPU stall due to ReadPixels" warnings for these copies; with a GPU it doesn't.)
+
+### M5 · Cursor
+On `pointermove` (on `window`) the cursor gets the class that makes it visible (it only shows once the intro has
+started: opacity 1 needs both; pass that flag as a `data-` attribute, because re-rendering the root's `className`
+would wipe the classes set with `classList`); on `mouseleave` of `document.documentElement` it hides. The label keeps its last text
+while it fades out. Every frame its position eases toward the pointer (cursor
+smoothing 0.2), starting from the middle of the window. Hover states come from one `pointerover` listener on the
+document: `target.closest("a, button, [data-cursor-label]")`.
+
+### Reduced motion (`prefers-reduced-motion: reduce`)
+- No burn: when the counter reaches 100 go straight to `ready`, fade the preloader out over 0.2 s (opacity, linear;
+  scope this rule to the reduced-motion media query, since `ready` arrives mid-burn otherwise), and set `done` 200 ms
+  later. The counter's 0.35 s drop-away still plays.
+- The M3 keyframes play at `0.01ms` with no delay; the words have no transition.
+- No pointer parallax (the drawn pointer stays at 0, 0).
+- The frame sequence and the copy blocks still follow the scroll, since the visitor drives them.
+
+## Build order
+1. Set up the project (no extra libraries).
+2. Add the design tokens (`tokens.css`), the global reset, the trim classes and the fonts.
+3. Build the static layout of every section, desktop first: stage, a placeholder for the cave, shade, header, the three
+   copy blocks (show one at a time while building), cards, preloader, cursor.
+4. Add the phone layout.
+5. Add motion one behaviour at a time: frame loading and the cave renderer with parallax (M4), the scroll states and
+   word reveals (M4), the glass copies (M4), the counter (M1), the burn (M2), the intro (M3), the cursor (M5).
+6. Compare with this description section by section and fix the differences.
+After each step: run the project and check it before going on.
+
+## Done when
+- [ ] At 1440 × 900: headline baselines at y 786.4 and 859.2, paragraph column at x 1081, button 1081 / 818–872, pill
+      x 1004–1276, and at the end of the scroll the cards at (28, 198) and (1081, 441), 330 wide.
+- [ ] The preloader counts 0 → 100 in about 1.5 s on frost blue, then melts away from the centre with a white rim
+      (fully clear at the end, also at 2560 × 1080), the header rises in and the hero headline blurs in word by word, then its paragraph and button.
+- [ ] Scrolling scrubs smoothly from the cave mouth to the ice mark; the hero leaves, "Complex systems. / Clear
+      direction." comes in word by word and leaves, then the two glass cards and "Built around / what matters.".
+- [ ] Moving the mouse shifts the cave in depth; the nav pill and the cards show a blurred cave through them.
+- [ ] The ring cursor trails the mouse, grows over links and buttons, and shows "Enter" under "Explore Alpha".
+- [ ] Instrument Sans (91% width) and Instrument Serif italic load (no fallback fonts visible).
+- [ ] At 1280 × 720, 1920 × 1080, 2560 × 1080, 768 × 1024 and 375 × 667 nothing is cut off and there's no horizontal
+      scroll; phones show the phone layout (no pill, no "Menu" label, headline wrapping).
+- [ ] Reduced motion skips the burn, the intro animation and the parallax.
+- [ ] No console errors (also in development, with StrictMode's double mount).
+
+## Make it yours
+- **Copy:** the three blocks are in `App.tsx` (the `CopyState` props), the card texts in `GlassCards.tsx`, the nav
+  labels in `Header.tsx`. Keep headlines to two short lines; the second is the serif one.
+- **Brand:** swap `logo.svg` (about 208 × 33, white) and change `--ice` for the button. The preloader blue is in the
+  burn shader (`vec3(96, 154, 202)`).
+- **Imagery:** any camera move rendered as a numbered frame sequence works, with a depth map per frame (white = near;
+  most 3D tools render one, or estimate it from the frames). Keep `FRAME_COUNT` and the file names in `config.ts` in
+  step with your files, and a 16:9 picture or update the cover-fit aspect.
+- **Pacing:** the scroll length (`--scene-h: 380vh`), `TIMING` (when each block shows), `SCROLL_SMOOTHING`, and the
+  parallax depth (`DEPTH_STRENGTH`).

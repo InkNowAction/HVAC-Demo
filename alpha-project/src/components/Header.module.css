@@ -1,0 +1,117 @@
+.header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--header-pad-y) * var(--u)) calc(var(--header-pad-x) * var(--u));
+  opacity: 0;
+}
+
+/* M3: rises in once the intro starts */
+.revealed {
+  animation: headerIn 0.8s var(--ease) 0.15s forwards;
+}
+
+@keyframes headerIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(18 * var(--u)), 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.logoLink {
+  display: block;
+  line-height: 0;
+}
+
+.logo {
+  width: calc(var(--logo-w) * var(--u));
+  height: calc(var(--logo-h) * var(--u));
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--header-gap) * var(--u));
+}
+
+/* Frosted pill: the blurred copy sits under the links */
+.pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  padding: calc(4 * var(--u));
+  overflow: hidden;
+  border: 1px solid var(--glass-edge);
+  border-radius: 99px;
+  background: var(--pill-fill);
+  isolation: isolate;
+}
+
+.glass {
+  position: absolute;
+  z-index: 0;
+  max-width: none;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.link {
+  position: relative;
+  z-index: 1;
+  padding: calc(6 * var(--u)) calc(16 * var(--u));
+  border-radius: 99px;
+  font-size: calc(var(--nav-size) * var(--u));
+  line-height: calc(var(--nav-lh) * var(--u));
+}
+
+.active {
+  background: var(--white);
+  color: var(--black);
+}
+
+/* Menu pair: no gap between the two */
+.pair {
+  display: flex;
+}
+
+.menu {
+  height: calc(var(--control-h) * var(--u));
+  padding: 0 calc(20 * var(--u));
+  border-radius: 99px;
+  background: var(--white);
+  color: var(--black);
+  font-size: calc(var(--menu-size) * var(--u));
+  line-height: calc(var(--menu-lh) * var(--u));
+}
+
+.round {
+  display: grid;
+  place-items: center;
+  width: calc(var(--control-h) * var(--u));
+  height: calc(var(--control-h) * var(--u));
+  border-radius: 50%;
+  background: var(--white);
+}
+
+.round img {
+  width: calc(var(--menu-icon) * var(--u));
+  height: calc(var(--menu-icon) * var(--u));
+}
+
+/* Phones: no pill, no "Menu" label; the round button stays */
+@media (max-width: 1023px) {
+  .pill,
+  .menu {
+    display: none;
+  }
+}

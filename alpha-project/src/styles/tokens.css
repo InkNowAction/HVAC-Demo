@@ -1,0 +1,112 @@
+/* All design tokens. Sizes are design px: use them as calc(N * var(--u)). */
+:root {
+  /* 1 design px on desktop (designed at 1440 × 900) */
+  --u: min(100vw / 1440, 100svh / 760);
+
+  --night: #02060b;
+  --stage: #061120;
+  --white: #ffffff;
+  --black: #000000;
+  --ice: #61a6f6;
+  --frost: #609aca;
+  --track: rgba(31, 72, 91, 0.22);
+  --pill-fill: rgba(255, 255, 255, 0.12);
+  --card-fill: rgba(255, 255, 255, 0.05);
+  --card-tint: rgba(255, 255, 255, 0.16);
+  --glass-edge: rgba(255, 255, 255, 0.25);
+  --orbit-fill: rgba(255, 255, 255, 0.4);
+  --orbit-fill-hover: rgba(255, 255, 255, 0.5);
+  --shade: linear-gradient(180deg, rgba(0, 0, 0, 0.16), transparent 25%, transparent 62%, rgba(0, 0, 0, 0.54));
+  --card-shadow: 0 calc(16 * var(--u)) calc(50 * var(--u)) rgba(0, 20, 45, 0.12);
+  --dot-shadow: 0 calc(1 * var(--u)) calc(8 * var(--u)) rgba(0, 0, 0, 0.16);
+  --counter-shadow: 0 calc(2 * var(--u)) calc(24 * var(--u)) rgba(20, 59, 78, 0.45);
+
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+
+  --h1-size: 80;
+  --h2-size: 92;
+  --lh-headline: 72;
+  --headline-gap: 6.56;
+  --headline-pad: 12.8;
+  --h1-tracking: -0.035em;
+  --h2-tracking: -0.025em;
+  --body-size: 18;
+  --body-lh: 21.96;
+  --menu-size: 18;
+  --menu-lh: 21;
+  --nav-size: 16;
+  --nav-lh: 19;
+  --card-title-size: 28;
+  --card-title-lh: 34;
+  --card-title-gap: 10;
+  --card-text-size: 18;
+  --card-text-lh: 21.6;
+  --card-pad-top: 24;
+  --card-pad-x: 24;
+  --card-pad-bottom: 40;
+  --counter-size: 92;
+  --lh-counter: 73.6;
+  --counter-bottom: 36.8;
+  --cursor-size: 36;
+  --cursor-dot: 12;
+  --cursor-label-top: 26;
+
+  --header-pad-y: 20;
+  --header-pad-x: 28;
+  --header-gap: 12;
+  --control-h: 41;
+  --logo-w: 207.54;
+  --logo-h: 33;
+  --menu-icon: 12;
+  --block-left: 28;
+  --block-right: 29;
+  --block-bottom: 28;
+  --block-bottom-last: 28;
+  --block-cols: 803;
+  --card-w: 330;
+  --card-r: 28;
+  --copy-max: 440;
+  --btn-pad-y: 16;
+  --btn-pad-x: 28;
+  --btn-gap: 28;
+  --card-left-top: 22%;
+  --card-right-top: 49%;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --scene-h: 380vh;
+}
+
+/* Phones and tablets: designed at 415 wide */
+@media (max-width: 1023px) {
+  :root {
+    --u: min(100vw / 415, 100svh / 760);
+    --h1-size: 49.8;
+    --h2-size: 57.27;
+    --lh-headline: 44.82;
+    --headline-gap: 6.35;
+    --headline-pad: 7.97;
+    --body-size: 16;
+    --body-lh: 19.52;
+    --card-title-size: 24;
+    --card-title-lh: 29;
+    --card-text-size: 16;
+    --card-text-lh: 19.2;
+    --card-pad-top: 20;
+    --card-pad-x: 20;
+    --card-pad-bottom: 28;
+    --counter-size: 66.7;
+    --lh-counter: 53.36;
+    --counter-bottom: 28.4;
+    --header-pad-y: 16;
+    --header-pad-x: 18;
+    --logo-w: 167.37;
+    --logo-h: 26.61;
+    --block-left: 18;
+    --block-right: 18;
+    --block-bottom: 22;
+    --block-bottom-last: 18;
+    --card-left-top: 16%;
+    --card-right-top: 39%;
+  }
+}
